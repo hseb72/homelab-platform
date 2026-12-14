@@ -265,3 +265,38 @@ spec:
                 name: kong-proxy
                 port:
                   number: 80
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ff-pilote (pilotage des projets) — https://github.com/hseb72/ff-pilote
+#
+# Même hôte que le front (SPA servie en direct par l'edge, cf. son webIngress) :
+# seul le chemin `/api` va à Kong. Routes Kong dans `api-ff-pilote` (rendues par
+# charts/app). Pas d'envoi de fichier en phase 1 : taille de corps par défaut.
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ff-pilote-api
+  namespace: kong
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-http01
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - ff-pilote.crealcs.com
+      secretName: ff-pilote-api-tls
+  rules:
+    - host: ff-pilote.crealcs.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: kong-proxy
+                port:
+                  number: 80
