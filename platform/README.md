@@ -64,6 +64,9 @@ kubectl -n postgres get backup verif-backup -w   # phase → completed
 
 Tant que ce Backup n'est pas `completed`, ne PAS retirer la sauvegarde maison.
 
+Reprise après sinistre, restauration d'exercice, alertes et objectifs
+RPO/RTO : [`docs/runbooks/reprise-postgres.md`](../docs/runbooks/reprise-postgres.md).
+
 ## Bootstrap Vault (hors-bande, une fois)
 
 `vault operator init` + unseal, puis activer l'auth Kubernetes et le moteur de

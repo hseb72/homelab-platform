@@ -92,6 +92,54 @@ alertmanager:
 defaultRules:
   create: true
 
+# --- Règles maison : sauvegarde et archivage WAL du PostgreSQL mutualisé -------
+# (issue #48, continuité). Le chart en fait des VMRule dans le ns monitoring.
+# Métriques de l'exportateur CNPG (PodMonitor `postgres`, `postgres.monitoring`
+# dans platform/instance.yaml). Si PostgresMetriquesAbsentes se déclenche dès la
+# pose, vmagent ne joint pas les pods : voir docs/runbooks/reprise-postgres.md
+# (§ Supervision). Pas de gabarit {{ }} dans ces textes : selon la version du
+# chart, ils peuvent passer par tpl.
+additionalVictoriaMetricsMap:
+  postgres-continuite:
+    groups:
+      - name: postgres-continuite
+        rules:
+          - alert: PostgresMetriquesAbsentes
+            expr: absent(cnpg_collector_up{namespace="postgres"})
+            for: 30m
+            labels: { severity: warning }
+            annotations:
+              summary: "Aucune métrique CNPG du PostgreSQL mutualisé"
+              description: "Sans ces métriques, les alertes d'archivage et de sauvegarde ci-dessous sont muettes. Vérifier le PodMonitor et la NetworkPolicy du ns postgres (port 9187)."
+          - alert: PostgresArchivageWalEnEchec
+            expr: increase(cnpg_pg_stat_archiver_failed_count{namespace="postgres"}[10m]) > 0
+            for: 5m
+            labels: { severity: critical }
+            annotations:
+              summary: "Archivage des WAL en échec"
+              description: "Les WAL n'arrivent plus dans le seau postgres-backups : le PITR s'arrête au dernier WAL archivé et pg_wal grossit. Voir kubectl -n postgres logs postgres-1 (lignes barman-cloud-wal-archive)."
+          - alert: PostgresArchivageWalEnRetard
+            expr: cnpg_pg_stat_archiver_seconds_since_last_archival{namespace="postgres"} > 300
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "Aucun WAL archivé depuis plus de 5 minutes"
+              description: "Avec archive_timeout à 60 s, un WAL doit partir au moins chaque minute dès qu'il y a de l'écriture. Le RPO visé (≈ 1 min) n'est plus tenu."
+          - alert: PostgresSauvegardeTropAncienne
+            expr: time() - cnpg_collector_last_available_backup_timestamp{namespace="postgres"} > 26 * 3600
+            for: 15m
+            labels: { severity: warning }
+            annotations:
+              summary: "Pas de base backup réussie depuis plus de 26 h"
+              description: "La sauvegarde quotidienne (3 h 05) n'a pas abouti : kubectl -n postgres get backups. Une restauration rejouerait plus de WAL et dépasserait le RTO."
+          - alert: PostgresSauvegardeEnEchec
+            expr: cnpg_collector_last_failed_backup_timestamp{namespace="postgres"} > cnpg_collector_last_available_backup_timestamp{namespace="postgres"}
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "La dernière base backup a échoué"
+              description: "kubectl -n postgres get backups puis kubectl -n postgres describe backup <nom>."
+
 # Composants control-plane NON exposés séparément sur k3s (fusionnés dans le
 # process k3s) → désactivés, sinon leurs scrapes sans cible déclenchent des
 # TargetDown / *Down en fausses alertes critiques.

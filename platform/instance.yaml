@@ -34,6 +34,12 @@ postgres:
   parameters:
     max_connections: "200"
     shared_buffers: 256MB
+    # RPO : un segment WAL est archivé au plus tard 60 s après sa première
+    # écriture, même s'il n'est pas plein (CNPG met 5 min par défaut). Perte
+    # maximale ≈ 1 min tant que le seau de sauvegarde survit (cf. issue #48 et
+    # docs/runbooks/reprise-postgres.md). Coût : au plus un segment de 16 Mo par
+    # minute d'activité, quasi vide quand la base est calme.
+    archive_timeout: "60s"
   # Requis pour que le provisionnement self-service des apps crée leurs
   # bases/rôles (le superutilisateur CNPG est dans un Secret géré par CNPG).
   enableSuperuserAccess: true
@@ -49,15 +55,19 @@ postgres:
   # dans le seau AVANT de retirer la sauvegarde maison.
   backup:
     enabled: true
-    # Dimanche 3 h 05 (décalé de l'heure ronde) : base backup hebdomadaire ;
-    # l'archivage WAL continu assure le PITR entre deux.
+    # Chaque jour à 3 h 05 (décalé de l'heure ronde) : base backup quotidienne ;
+    # l'archivage WAL continu assure le PITR entre deux. Quotidienne plutôt
+    # qu'hebdomadaire : une restauration rejoue au plus 24 h de WAL au lieu de
+    # 7 jours, ce qui tient le RTO (< 4 h, issue #48).
     #
     # ⚠ CNPG attend un cron à SIX champs (secondes en tête, format robfig/cron),
     # pas les cinq champs d'un CronJob Kubernetes. Un « 5 3 * * 0 » est lu
     # « secondes=5 minutes=3 heure=* jour=* mois=0 » — et mois 0 tombe sous le
     # minimum 1, d'où le refus du webhook d'admission. Ici : secondes, puis
-    # 5 3 * * 0.
-    schedule: "0 5 3 * * 0"
+    # 5 3 * * *.
+    schedule: "0 5 3 * * *"
+    # 30 j de PITR. Avec 30 base backups au lieu de ~4, surveiller la place du
+    # MinIO mutualisé (20 Gi) ; ramener à 14d si elle manque.
     retentionPolicy: 30d
     destinationPath: s3://postgres-backups/
     endpointURL: http://minio.minio.svc.cluster.local:9000
