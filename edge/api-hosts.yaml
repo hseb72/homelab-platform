@@ -158,8 +158,9 @@ spec:
 # ─────────────────────────────────────────────────────────────────────────────
 # prolearning — https://github.com/hseb72/prolearning
 #
-# Routes Kong dans le namespace de l'application (`prolearning`). L'hôte, lui, vit
-# ici : c'est le socle qui possède le namespace `kong`.
+# Routes Kong dans le namespace de l'API (`api-prolearning`, rendues par le chart
+# `app` 1.0.0, pattern shared). L'hôte, lui, vit ici : c'est le socle qui possède
+# le namespace `kong`.
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
