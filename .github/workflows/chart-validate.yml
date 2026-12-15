@@ -36,3 +36,4 @@ jobs:
       - name: Les valeurs du socle parsent
         run: |
           python3 -c "import yaml; list(yaml.safe_load_all(open('platform/instance.yaml'))); print('platform/instance.yaml : OK')"
+          python3 -c "import yaml; yaml.safe_load(open('system/monitoring/values.yaml')); print('system/monitoring/values.yaml : OK')"
