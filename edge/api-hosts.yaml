@@ -281,6 +281,8 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-http01
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Pièces jointes des tâches : 10 Mo par fichier, plus l'enveloppe multipart.
+    nginx.ingress.kubernetes.io/proxy-body-size: "12m"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
 spec:
