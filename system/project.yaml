@@ -12,6 +12,7 @@ spec:
   description: Outillage de plateforme (SSO Keycloak, Argo CD, Matomo, Reloader) — isolé des applications
   sourceRepos:
     - https://github.com/hseb72/homelab-platform.git
+    - https://stakater.github.io/stakater-charts   # chart Helm de Reloader (reloader-application.yaml)
   destinations:
     - { server: https://kubernetes.default.svc, namespace: sso }
     - { server: https://kubernetes.default.svc, namespace: argocd }   # frontal UI (ingress)
