@@ -1,0 +1,27 @@
+# Valeurs du chart stakater/reloader (version épinglée dans
+# system/reloader-application.yaml). Uniquement les écarts aux défauts du chart.
+reloader:
+  # Surveille tous les namespaces : les applications vivent chacune dans les leurs
+  # (ui-<app>, api-<app>). Conséquence assumée : lecture des Secrets et ConfigMaps
+  # à l'échelle du cluster (ClusterRole du chart).
+  watchGlobally: true
+  # Mode annotations seulement : rien ne redémarre sans que l'application l'ait
+  # demandé sur sa charge (secret.reloader.stakater.com/reload, etc.).
+  autoReloadAll: false
+  # Redémarrage par annotation du gabarit de pod (reloader.stakater.com/last-reloaded-from)
+  # plutôt que par variable d'environnement factice : le gabarit ne change pas de forme,
+  # ce qui limite les écarts vus par Argo CD chez les applications.
+  reloadStrategy: annotations
+  # Pas de redémarrage au démarrage de Reloader lui-même (défaut du chart, rappelé).
+  syncAfterRestart: false
+  readOnlyRootFileSystem: true
+  deployment:
+    replicas: 1
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { cpu: 100m, memory: 128Mi }
+    # Sondes : celles du chart (/live et /metrics sur le port 9090), laissées actives.
+  # Métriques : un PodMonitor, que l'opérateur VictoriaMetrics convertit en VMPodScrape
+  # (disable_prometheus_converter: false, cf. system/monitoring/values.yaml).
+  podMonitor:
+    enabled: true

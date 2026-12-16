@@ -1,0 +1,45 @@
+# Application Argo CD de Reloader (stakater), possédée par homelab-platform : un seul
+# Reloader pour tout le cluster, qui redémarre un Deployment/StatefulSet/DaemonSet
+# ANNOTÉ quand le Secret ou la ConfigMap qu'il désigne change. C'est le chemin
+# « statique + Reloader » du contrat (docs/alignement-patterns-1.0.0.md §2).
+#
+# Deux sources : le chart Helm officiel (version épinglée, suivie par Renovate) et ce
+# dépôt, qui fournit les valeurs (system/reloader/values.yaml) par la référence $values.
+#
+# Bootstrap (une fois) : kubectl apply -f system/project.yaml puis
+#                        kubectl apply -f system/reloader-application.yaml
+# Aucun secret prérequis. Activation côté application : CONSUMING.md (« Redémarrer
+# quand un secret change »).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: reloader
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: system
+  sources:
+    - repoURL: https://stakater.github.io/stakater-charts
+      chart: reloader
+      # renovate: datasource=helm depName=reloader registryUrl=https://stakater.github.io/stakater-charts
+      targetRevision: 2.2.12
+      helm:
+        releaseName: reloader
+        valueFiles:
+          - $values/system/reloader/values.yaml
+    - repoURL: https://github.com/hseb72/homelab-platform.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: reloader
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff: { duration: 15s, factor: 2, maxDuration: 5m }

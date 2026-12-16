@@ -41,7 +41,9 @@ du modèle. On le réaligne.
   `cnpg-system`, `route-report`.
 - **Vault livré tôt, dynamique ensuite.** La plateforme livre Vault + l'injector
   dès la phase 1 (le bootstrap init/unseal + moteur DB reste hors-bande, une
-  fois). Les applications migrent d'abord sur le chemin **statique + Reloader**,
+  fois). Les applications migrent d'abord sur le chemin **statique + Reloader**
+  (Reloader installé par Argo CD, projet `system`, ns `reloader` ; activation par
+  annotation, cf. `CONSUMING.md`),
   puis basculent au **dynamique par pod** quand elles savent relire
   `/vault/secrets/db` et se reconnecter. On ne bloque pas une migration sur la
   coopération applicative.

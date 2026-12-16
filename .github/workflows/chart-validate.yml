@@ -31,9 +31,22 @@ jobs:
       - name: Conformité des manifestes de system/analytics au schéma Kubernetes
         run: |
           ./kubeconform -strict -ignore-missing-schemas -summary \
-            system/analytics/*.yaml system/analytics-application.yaml
+            system/analytics/*.yaml system/analytics-application.yaml \
+            system/reloader-application.yaml system/project.yaml
+
+      # Reloader : rendu du chart amont à la version épinglée dans l'Application, avec
+      # nos valeurs, puis conformité du rendu (le PodMonitor, CRD, est ignoré).
+      - name: Rendu et conformité de Reloader (chart épinglé + system/reloader/values.yaml)
+        run: |
+          VERSION=$(python3 -c "import yaml; a=yaml.safe_load(open('system/reloader-application.yaml')); print(next(s['targetRevision'] for s in a['spec']['sources'] if s.get('chart') == 'reloader'))")
+          echo "Chart reloader $VERSION"
+          helm template reloader reloader --repo https://stakater.github.io/stakater-charts \
+            --version "$VERSION" --namespace reloader -f system/reloader/values.yaml > reloader-rendu.yaml
+          grep -q 'reload-strategy=annotations' reloader-rendu.yaml || { echo "stratégie annotations absente du rendu"; exit 1; }
+          ./kubeconform -strict -ignore-missing-schemas -summary reloader-rendu.yaml
 
       - name: Les valeurs du socle parsent
         run: |
           python3 -c "import yaml; list(yaml.safe_load_all(open('platform/instance.yaml'))); print('platform/instance.yaml : OK')"
           python3 -c "import yaml; yaml.safe_load(open('system/monitoring/values.yaml')); print('system/monitoring/values.yaml : OK')"
+          python3 -c "import yaml; yaml.safe_load(open('system/reloader/values.yaml')); print('system/reloader/values.yaml : OK')"
