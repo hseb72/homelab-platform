@@ -10,12 +10,13 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Images et charts amont annotés « # renovate: » dans platform/instance.yaml et les manifestes de system/analytics",
-      "managerFilePatterns": ["/^platform/instance\\.yaml$/", "/^system/analytics/.+\\.yaml$/"],
+      "description": "Images et charts amont annotés « # renovate: » dans platform/instance.yaml, les manifestes de system/analytics et l'Application de Reloader",
+      "managerFilePatterns": ["/^platform/instance\\.yaml$/", "/^system/analytics/.+\\.yaml$/", "/^system/reloader-application\\.yaml$/"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s*\\n\\s*image: \\S+:(?<currentValue>[^\\s\"#]+)",
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?(?: registryUrl=(?<registryUrl>\\S+))?\\s*\\n\\s*version: (?<currentValue>\\S+)",
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s*\\n\\s*tag: \"(?<currentValue>[^\"]+)\""
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s*\\n\\s*tag: \"(?<currentValue>[^\"]+)\"",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?(?: registryUrl=(?<registryUrl>\\S+))?\\s*\\n\\s*targetRevision: (?<currentValue>\\S+)"
       ]
     }
   ],

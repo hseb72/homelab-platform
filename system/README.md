@@ -15,6 +15,7 @@ Argo propre** (projet `system`), son namespace dédié, et un frontal en
 | **Argo CD** | `argocd` | `argocd.system.crealcs.com` | **extrait** (ingress UI en GitOps ; install = bootstrap manuel) → `system/argocd/` |
 | **Monitoring** (Grafana/VictoriaMetrics) | `monitoring` | `grafana.system.crealcs.com` | **extrait (Helm CLI)** → `system/monitoring/` |
 | **Mesure d'audience** (Matomo + MariaDB) | `matomo` | `stats.system.crealcs.com` (suivi et administration) | **ajouté** → `system/analytics/` |
+| **Reloader** (stakater) | `reloader` | aucun (pas d'interface) | **ajouté** → `system/reloader-application.yaml` + `system/reloader/values.yaml` |
 
 > Matomo suit le schéma `.system` : `stats.system.crealcs.com` sert à la fois le suivi
 > (appelé par les navigateurs des visiteurs, inscrit chez les applications) et l'admin.
@@ -34,6 +35,39 @@ Argo propre** (projet `system`), son namespace dédié, et un frontal en
   (le SSO a son propre `Cluster` CNPG, Matomo sa MariaDB). Les seules dépendances
   légitimes restent apps → SSO (OIDC), apps → Matomo (mesure d'audience, un site par
   application) et monitoring → tout (scrape en lecture).
+
+## Reloader
+
+Redémarre une charge **annotée** quand le Secret ou la ConfigMap qu'elle désigne
+change : c'est le chemin « statique + Reloader » des secrets du contrat
+(`docs/alignement-patterns-1.0.0.md` §2). Chart Helm officiel `stakater/reloader`,
+version épinglée dans l'Application (suivie par Renovate), valeurs dans
+`system/reloader/values.yaml` : tous les namespaces surveillés, **mode annotations
+seulement** (`autoReloadAll: false`), redémarrage par annotation du gabarit de pod,
+une réplique bornée à 100m/128Mi, métriques par PodMonitor (converti par l'opérateur VM).
+
+- **Droits** : le chart pose un `ClusterRole` (lecture des Secrets et ConfigMaps,
+  mise à jour des Deployments/StatefulSets/DaemonSets de tout le cluster) et son
+  `ClusterRoleBinding` ; le projet `system` les admet pour cette seule raison.
+- **Bootstrap** (une fois) :
+  ```bash
+  kubectl apply -f system/project.yaml
+  kubectl apply -f system/reloader-application.yaml
+  kubectl get deploy -A | grep -i reloader        # reloader/reloader-reloader 1/1
+  ```
+- **Essai** (namespace jetable) :
+  ```bash
+  kubectl create ns reloader-essai
+  kubectl -n reloader-essai create secret generic essai --from-literal=cle=v1
+  kubectl -n reloader-essai create deployment essai --image=busybox -- sleep 3600
+  kubectl -n reloader-essai annotate deployment essai secret.reloader.stakater.com/reload=essai
+  kubectl -n reloader-essai patch secret essai -p '{"stringData":{"cle":"v2"}}'
+  kubectl -n reloader-essai rollout history deployment essai   # une révision de plus
+  kubectl -n reloader logs deploy/reloader-reloader | tail     # « Changes detected in 'essai' »
+  kubectl delete ns reloader-essai
+  ```
+- Activation par une application : [`CONSUMING.md`](../CONSUMING.md) (« Redémarrer
+  quand un secret change »).
 
 ## Prochaines étapes
 

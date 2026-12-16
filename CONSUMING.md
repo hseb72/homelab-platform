@@ -62,6 +62,41 @@ dispositif. Deux ressources, à deux endroits :
 - **API** — préserver l'en-tête `Host` ; passer les appels internes par
   `kong-proxy.kong.svc`, pas en direct.
 
+## Redémarrer quand un secret change (Reloader)
+
+Une application aux secrets **statiques** (identifiants de base ou clés MinIO dans
+un Secret, pas encore Vault dynamique) doit redémarrer quand ce Secret change, sans
+geste manuel. Le socle fait tourner **Reloader** (stakater, ns `reloader`, cf.
+[`system/README.md`](system/README.md)) en **mode annotations** : rien ne redémarre
+tant que la charge ne l'a pas demandé. Pour l'activer, annoter le **Deployment**
+(ou StatefulSet, DaemonSet ; les annotations du chart `app`, pas celles du pod) :
+
+```yaml
+metadata:
+  annotations:
+    secret.reloader.stakater.com/reload: "<app>-api-secrets"     # un ou plusieurs, séparés par des virgules
+    # configmap.reloader.stakater.com/reload: "<configmap>"      # idem pour une ConfigMap
+    # reloader.stakater.com/auto: "true"                         # ou : tout Secret/ConfigMap monté ou référencé
+```
+
+- Préférer la liste nominative (`secret.reloader…/reload`) à `auto` : on sait ce qui
+  déclenche un redémarrage.
+- Reloader redémarre par **mise à jour progressive** (annotation
+  `reloader.stakater.com/last-reloaded-from` posée sur le gabarit de pod) : pas de
+  coupure si la charge a plus d'une réplique et des sondes de disponibilité.
+- **Argo CD** : cette annotation ajoutée hors Git n'est normalement pas vue comme
+  un écart. Si l'Application de l'appli passe malgré tout `OutOfSync` après un
+  redémarrage (diff côté serveur), ignorer ce champ :
+  ```yaml
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jqPathExpressions:
+        - '.spec.template.metadata.annotations."reloader.stakater.com/last-reloaded-from"'
+  ```
+- Une fois l'application passée aux **identifiants dynamiques Vault** (relecture
+  de `/vault/secrets/…` sans redémarrage), l'annotation peut être retirée.
+
 ## Ce dont l'application n'a PAS à s'occuper
 
 - **Les sauvegardes.** CloudNativePG sauvegarde PostgreSQL (base backup
