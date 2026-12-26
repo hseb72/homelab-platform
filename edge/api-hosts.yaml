@@ -301,3 +301,50 @@ spec:
                 name: kong-proxy
                 port:
                   number: 80
+
+# ─────────────────────────────────────────────────────────────────────────────
+# cogitrium (brainstorming collaboratif) — https://github.com/hseb72/cogitrium
+#
+# Deux hôtes vers Kong : `api.cogitrium` en entier, et le seul chemin `/api` de
+# l'hôte du front (SPA servie en direct par l'edge, cf. son webIngress). Routes
+# Kong dans `api-cogitrium` (rendues par charts/app). Pas d'envoi de fichier :
+# taille de corps par défaut.
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cogitrium-api
+  namespace: kong
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-http01
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - api.cogitrium.crealcs.com
+        - cogitrium.crealcs.com
+      secretName: cogitrium-api-tls
+  rules:
+    - host: api.cogitrium.crealcs.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kong-proxy
+                port:
+                  number: 80
+    - host: cogitrium.crealcs.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: kong-proxy
+                port:
+                  number: 80
